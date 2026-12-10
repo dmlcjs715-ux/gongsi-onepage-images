@@ -1,7 +1,7 @@
-"""공시 한 장 인스타 자동 게시 (Instagram API with Instagram Login).
+"""공시 한 장 인스타 자동 게시 (Instagram API, 비즈니스 통합 로그인 + 시스템 사용자 토큰).
 
-토큰은 코드에 넣지 않는다. 실행 환경의 네트워크 비밀값이 graph.instagram.com 요청에
-Authorization 헤더로 붙는다고 가정한다.
+토큰은 코드에 넣지 않는다. 실행 환경의 네트워크 비밀값이 graph.facebook.com 요청에
+Authorization: Bearer 헤더로 붙는다고 가정한다.
 
 사용: python3 tools/publish.py            # 아직 안 올린 가장 앞 번호 1편 게시
       python3 tools/publish.py --check    # 계정 확인만
@@ -10,7 +10,8 @@ Authorization 헤더로 붙는다고 가정한다.
 """
 import json, os, sys, time, urllib.parse, urllib.request, datetime
 
-API = "https://graph.instagram.com/v23.0"
+API = "https://graph.facebook.com/v23.0"
+IG_USER_ID = "17841454778840488"  # gongsi_onepage
 RAW = "https://raw.githubusercontent.com/dmlcjs715-ux/gongsi-onepage-images/main"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -43,7 +44,7 @@ def wait_ready(cid):
     sys.exit(f"컨테이너 대기 시간 초과 {cid}")
 
 def main():
-    me = call("GET", "me", fields="user_id,username")
+    me = call("GET", IG_USER_ID, fields="id,username")
     print("계정:", me.get("username"))
     if "--check" in sys.argv: return
     d = next_folder()
@@ -52,7 +53,7 @@ def main():
     caption = open(os.path.join(ROOT, d, "caption.txt"), encoding="utf-8").read().strip()
     print("게시 대상:", d, len(imgs), "장")
     if "--dry-run" in sys.argv: return
-    uid = me["user_id"]
+    uid = IG_USER_ID
     kids = []
     for f in imgs:
         c = call("POST", f"{uid}/media", image_url=f"{RAW}/{d}/{f}", is_carousel_item="true")["id"]
