@@ -74,7 +74,18 @@ def main():
         wait_ready(c); kids.append(c)
     car = call("POST", f"{uid}/media", media_type="CAROUSEL", children=",".join(kids), caption=caption)["id"]
     wait_ready(car)
-    mid = call("POST", f"{uid}/media_publish", creation_id=car)["id"]
+    try:
+        mid = call("POST", f"{uid}/media_publish", creation_id=car)["id"]
+    except SystemExit as e:
+        # 2026-12-24~27: media_publish가 403(subcode 2207051)을 돌려줘도 실제로는 게시된 일이 반복됨.
+        # 재시도하지 않고 계정 최근 게시물에서 같은 캡션을 찾으면 게시된 것으로 기록한다.
+        time.sleep(20)
+        hit = [m for m in call("GET", f"{IG_USER_ID}/media", fields="id,caption", limit="3").get("data", [])
+               if (m.get("caption") or "").strip()[:60] == caption[:60]]
+        if not hit:
+            raise
+        print("media_publish 오류가 났지만 실제로 게시됨:", e)
+        mid = hit[0]["id"]
     link = call("GET", mid, fields="permalink").get("permalink", "")
     with open(os.path.join(ROOT, "posted.txt"), "a", encoding="utf-8") as fp:
         fp.write(f"{d} {mid} {datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()}\n")
