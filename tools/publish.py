@@ -52,6 +52,20 @@ def main():
     imgs = sorted(f for f in os.listdir(os.path.join(ROOT, d)) if f.endswith(".jpg"))[:10]
     caption = open(os.path.join(ROOT, d, "caption.txt"), encoding="utf-8").read().strip()
     print("게시 대상:", d, len(imgs), "장")
+    # 중복 게시 방지: 지난번 posted.txt push가 빠졌어도 같은 글을 두 번 올리지 않는다.
+    kst = datetime.timezone(datetime.timedelta(hours=9))
+    recent = call("GET", f"{IG_USER_ID}/media", fields="id,timestamp,caption", limit="5").get("data", [])
+    for m in recent:
+        if (m.get("caption") or "").strip()[:60] == caption[:60]:
+            day = datetime.datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z").astimezone(kst).date()
+            print(f"이미 게시됨: {d} {m['id']} {day} (posted.txt 기록만 추가)")
+            if "--dry-run" not in sys.argv:
+                with open(os.path.join(ROOT, "posted.txt"), "a", encoding="utf-8") as fp:
+                    fp.write(f"{d} {m['id']} {day}\n")
+            return
+    today = datetime.datetime.now(kst).date()
+    if recent and datetime.datetime.strptime(recent[0]["timestamp"], "%Y-%m-%dT%H:%M:%S%z").astimezone(kst).date() == today:
+        print("오늘 이미 1편 게시됨, 건너뜀"); return
     if "--dry-run" in sys.argv: return
     uid = IG_USER_ID
     kids = []
@@ -63,7 +77,7 @@ def main():
     mid = call("POST", f"{uid}/media_publish", creation_id=car)["id"]
     link = call("GET", mid, fields="permalink").get("permalink", "")
     with open(os.path.join(ROOT, "posted.txt"), "a", encoding="utf-8") as fp:
-        fp.write(f"{d} {mid} {datetime.date.today()}\n")
+        fp.write(f"{d} {mid} {datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()}\n")
     print("게시 완료:", d, link)
 
 if __name__ == "__main__":
